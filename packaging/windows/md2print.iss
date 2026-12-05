@@ -57,6 +57,7 @@ Name: "contextmenu"; Description: "{cm:ContextMenu}"; GroupDescription: "{cm:Int
 [Files]
 Source: "{#Root}\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\docs\screenshot.png"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#Root}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\assets\fonts\LICENSE-DejaVu.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\samples\exemple.md"; DestDir: "{app}\samples"; Flags: ignoreversion

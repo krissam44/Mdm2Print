@@ -234,7 +234,66 @@ pub struct Rendered {
 
 /// Markdown -> fragment HTML, avec des ancres sur les titres (md2html.py `make_parser`,
 /// `add_heading_ids`, `convert`).
+#[cfg(test)]
 pub fn render_markdown(src: &str) -> Rendered {
+    render_markdown_ext(src, None)
+}
+
+/// Taille maximale d'une image intégrée à la page.
+const MAX_INLINE_IMAGE: u64 = 25 * 1024 * 1024;
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Image locale (chemin relatif ou absolu, sans schéma) -> URL data:, pour que le navigateur
+/// n'ait aucun fichier à lire lui-même (Chromium en snap ne voit ni /media ni /mnt).
+fn inline_image(dest: &str, base: &Path) -> Option<String> {
+    let d = dest.split(['?', '#']).next().unwrap_or("").trim();
+    let colon = d.find(':');
+    let slash = d.find('/').unwrap_or(d.len());
+    // Un schéma (http:, data:…) sauf une lettre de lecteur Windows (C:/…).
+    if matches!(colon, Some(c) if c < slash && c != 1) || d.is_empty() || d.starts_with("//") {
+        return None;
+    }
+    let rel = percent_decode(d);
+    let path = base.join(&rel);
+    let mime = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "bmp" => "image/bmp",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        _ => return None,
+    };
+    if fs::metadata(&path).ok()?.len() > MAX_INLINE_IMAGE {
+        return None;
+    }
+    let data = fs::read(&path).ok()?;
+    Some(format!("data:{mime};base64,{}", crate::fonts::base64(&data)))
+}
+
+/// Comme `render_markdown` ; avec `inline_images`, les images locales relatives à ce dossier
+/// sont intégrées à la page.
+pub fn render_markdown_ext(src: &str, inline_images: Option<&Path>) -> Rendered {
     let text = src.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
     // CommonMark + tableaux + texte barré, comme make_parser().
     let mut opts = MdOptions::empty();
@@ -257,6 +316,12 @@ pub fn render_markdown(src: &str) -> Rendered {
             // Liens dangereux neutralisés, comme validateLink de markdown-it.
             Event::Start(Tag::Link { link_type, dest_url, title, id }) if !safe_url(&dest_url) => {
                 Event::Start(Tag::Link { link_type, dest_url: CowStr::from("#"), title, id })
+            }
+            Event::Start(Tag::Image { link_type, dest_url, title, id })
+                if inline_images.is_some_and(|b| inline_image(&dest_url, b).is_some()) =>
+            {
+                let data = inline_image(&dest_url, inline_images.unwrap()).unwrap_or_default();
+                Event::Start(Tag::Image { link_type, dest_url: CowStr::from(data), title, id })
             }
             Event::Start(Tag::Image { link_type, dest_url, title, id }) if !safe_url(&dest_url) => {
                 Event::Start(Tag::Image { link_type, dest_url: CowStr::from(""), title, id })
@@ -488,7 +553,10 @@ pub fn file_url(path: &Path) -> String {
 pub fn build_html(md_path: &Path, o: &ConvertOptions, base_dir: Option<&Path>, auto_print: bool, for_print: bool) -> Result<String, String> {
     let bytes = fs::read(md_path).map_err(|e| format!("lecture impossible : {e}"))?;
     let src = String::from_utf8_lossy(&bytes);
-    let r = render_markdown(&src);
+    // PDF, aperçu et impression : images locales intégrées (le navigateur peut ne pas avoir
+    // accès au dossier du fichier).
+    let inline = if for_print || auto_print || base_dir.is_some() { md_path.parent() } else { None };
+    let r = render_markdown_ext(&src, inline);
     let title = o.title.clone().filter(|t| !t.trim().is_empty()).unwrap_or(r.title.clone());
 
     let mut css = String::new();
@@ -891,6 +959,20 @@ mod tests {
         let light = build_html(&md, &o, None, false, false).unwrap();
         assert!(!light.contains("@font-face") && light.contains("\"DejaVu Sans\""));
         assert!(build_html(&md, &o, None, false, true).unwrap().contains("@font-face"), "toujours pour le PDF");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn local_images_inlined_for_pdf() {
+        let dir = std::env::temp_dir().join(format!("md2print_img_{}", std::process::id()));
+        fs::create_dir_all(dir.join("docs dir")).unwrap();
+        fs::write(dir.join("docs dir/a.png"), [0x89u8, b'P', b'N', b'G']).unwrap();
+        let md = "![x](docs%20dir/a.png) ![y](https://e.fr/b.png) ![z](absente.png)\n";
+        let r = render_markdown_ext(md, Some(&dir));
+        assert!(r.body.contains("src=\"data:image/png;base64,iVBORw==\""), "{}", r.body);
+        assert!(r.body.contains("src=\"https://e.fr/b.png\""));
+        assert!(r.body.contains("src=\"absente.png\""));
+        assert!(!render_markdown(md).body.contains("data:"));
         let _ = fs::remove_dir_all(&dir);
     }
 

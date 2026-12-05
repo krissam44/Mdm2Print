@@ -1231,6 +1231,7 @@ impl eframe::App for App {
 pub fn run(files: Vec<PathBuf>, screenshot: Option<PathBuf>) -> Result<(), String> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("md2print — Markdown vers HTML / PDF")
+        .with_app_id("md2print")
         .with_inner_size([1180.0, 760.0])
         .with_min_inner_size([860.0, 520.0])
         .with_drag_and_drop(true)

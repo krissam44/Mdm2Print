@@ -44,5 +44,6 @@ assets = [
     ["packaging/linux/md2print.desktop", "usr/share/applications/", "644"],
     ["packaging/md2print.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["README.md", "usr/share/doc/md2print/README.md", "644"],
+    ["docs/screenshot.png", "usr/share/doc/md2print/docs/screenshot.png", "644"],
     ["assets/fonts/LICENSE-DejaVu.txt", "usr/share/doc/md2print/LICENSE-DejaVu.txt", "644"],
 ]

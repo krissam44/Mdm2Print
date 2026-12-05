@@ -19,10 +19,16 @@ fi
 
 mkdir -p "$BIN" "$APPS" "$ICONS"
 install -m 755 "$HERE/md2print" "$BIN/md2print"
-install -m 644 "$HERE/md2print.desktop" "$APPS/md2print.desktop"
+# Chemins complets : ~/.local/bin n'est souvent pas dans le PATH de la session graphique, et
+# le lanceur masque une entrée dont il ne trouve pas la commande.
+sed -e "s|^TryExec=.*|TryExec=$BIN/md2print|"     -e "s|^Exec=md2print|Exec=$BIN/md2print|"     -e "s|^Icon=.*|Icon=$ICONS/md2print.png|"     "$HERE/md2print.desktop" > "$APPS/md2print.desktop"
+chmod 644 "$APPS/md2print.desktop"
 install -m 644 "$HERE/md2print.png" "$ICONS/md2print.png"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q "$PREFIX/share/icons/hicolor" 2>/dev/null || true
+# KDE Plasma : rafraîchit le menu des applications.
+for k in kbuildsycoca6 kbuildsycoca5; do command -v $k >/dev/null 2>&1 && $k >/dev/null 2>&1 && break; done || true
+echo "Entrée « md2print » ajoutée au lanceur d'applications ($APPS)."
 
 echo "md2print installé dans $BIN"
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Attention : $BIN n'est pas dans votre PATH." ;; esac
