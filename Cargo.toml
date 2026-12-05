@@ -1,6 +1,6 @@
 [package]
 name = "md2print"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Convertisseur Markdown vers HTML et PDF (fenêtre ou console)"
 authors = ["Via-Software"]
@@ -44,4 +44,5 @@ assets = [
     ["packaging/linux/md2print.desktop", "usr/share/applications/", "644"],
     ["packaging/md2print.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["README.md", "usr/share/doc/md2print/README.md", "644"],
+    ["assets/fonts/LICENSE-DejaVu.txt", "usr/share/doc/md2print/LICENSE-DejaVu.txt", "644"],
 ]

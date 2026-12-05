@@ -26,6 +26,7 @@ Options :
       --page <A4|A3|A5|Letter|Legal>     (aussi --format)
       --landscape                orientation paysage
       --no-numbers               PDF sans numéros de page
+      --no-embed-fonts           HTML sans les polices de repli intégrées (~120 Ko de moins)
       --title <texte>            titre du document (défaut : premier titre « # »)
       --margin-v <mm>            marges haut et bas (défaut : 12)
       --margin-h <mm>            marges gauche et droite (défaut : 16)
@@ -99,6 +100,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode, String> {
             }
             "--landscape" => o.landscape = true,
             "--no-numbers" => o.page_numbers = false,
+            "--no-embed-fonts" => o.embed_fonts = false,
             "--title" => o.title = Some(val("--title")?),
             "--margin" | "--margin-v" | "--margin-h" | "--margin-side" => {
                 let v = val(&a)?;

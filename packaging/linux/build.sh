@@ -12,7 +12,7 @@ cargo deb --no-build --output dist/
 # Archive portable avec script d'installation
 STAGE="dist/md2print-$VERSION-linux-$ARCH"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-cp target/release/md2print packaging/linux/md2print.desktop packaging/md2print.png packaging/linux/install.sh README.md LICENSE "$STAGE/"
+cp target/release/md2print packaging/linux/md2print.desktop packaging/md2print.png packaging/linux/install.sh README.md LICENSE assets/fonts/LICENSE-DejaVu.txt "$STAGE/"
 chmod +x "$STAGE/install.sh" "$STAGE/md2print"
 tar -C dist -czf "$STAGE.tar.gz" "$(basename "$STAGE")"
 rm -rf "$STAGE"

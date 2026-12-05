@@ -3,7 +3,7 @@
 ; Le binaire doit avoir été compilé avant : cargo build --release
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #define AppName "md2print"
 #define AppExe "md2print.exe"
@@ -58,6 +58,7 @@ Name: "contextmenu"; Description: "{cm:ContextMenu}"; GroupDescription: "{cm:Int
 Source: "{#Root}\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\assets\fonts\LICENSE-DejaVu.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\samples\exemple.md"; DestDir: "{app}\samples"; Flags: ignoreversion
 
 [Icons]

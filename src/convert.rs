@@ -123,6 +123,9 @@ pub struct ConvertOptions {
     pub custom_css: Option<PathBuf>,
     /// None = à côté du fichier source.
     pub out_dir: Option<PathBuf>,
+    /// Intègre les polices de repli (DejaVu) dans le HTML produit. Toujours fait pour le PDF,
+    /// l'aperçu et l'impression.
+    pub embed_fonts: bool,
 }
 
 impl Default for ConvertOptions {
@@ -140,6 +143,7 @@ impl Default for ConvertOptions {
             title: None,
             custom_css: None,
             out_dir: None,
+            embed_fonts: true,
         }
     }
 }
@@ -338,7 +342,8 @@ const CSS_BODY: &str = r#"
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--fg);
-  font-family: Verdana, Geneva, "Segoe UI", Tahoma, sans-serif, "Segoe UI Emoji";
+  font-family: Verdana, "md2print Sans", "DejaVu Sans", "Bitstream Vera Sans", Geneva, Tahoma, sans-serif,
+               "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji";
   font-size: 16px; line-height: 1.5; word-wrap: break-word;
 }
 .markdown-body { max-width: 980px; margin: 0 auto; padding: 32px 30px 64px; }
@@ -371,7 +376,7 @@ li + li { margin-top: .25em; }
 li > p { margin-top: 16px; }
 li > ul, li > ol { margin-top: 0; margin-bottom: 0; }
 
-code, pre { font-family: Consolas, "Cascadia Mono", "Liberation Mono", monospace; }
+code, pre { font-family: Consolas, "Cascadia Mono", "md2print Mono", "DejaVu Sans Mono", "Liberation Mono", monospace; }
 code { padding: .2em .4em; margin: 0; font-size: 85%; white-space: break-spaces;
        background: var(--inline-code-bg); border-radius: 6px; }
 pre { padding: 16px; overflow: auto; font-size: 85%; line-height: 1.45;
@@ -486,7 +491,11 @@ pub fn build_html(md_path: &Path, o: &ConvertOptions, base_dir: Option<&Path>, a
     let r = render_markdown(&src);
     let title = o.title.clone().filter(|t| !t.trim().is_empty()).unwrap_or(r.title.clone());
 
-    let mut css = theme_css(o.theme);
+    let mut css = String::new();
+    if for_print || o.embed_fonts {
+        css.push_str(crate::fonts::font_face_css());
+    }
+    css.push_str(&theme_css(o.theme));
     css.push_str(CSS_BODY);
     if for_print {
         css.push_str(PRINT_CSS);
@@ -559,7 +568,15 @@ pub fn find_browser() -> Option<PathBuf> {
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        for n in ["google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"] {
+        for n in [
+            "microsoft-edge",
+            "microsoft-edge-stable",
+            "google-chrome",
+            "google-chrome-stable",
+            "chromium",
+            "chromium-browser",
+            "brave-browser",
+        ] {
             for d in ["/usr/bin", "/usr/local/bin", "/snap/bin"] {
                 cands.push(Path::new(d).join(n));
             }
@@ -589,8 +606,56 @@ fn temp_path(stem: &str, ext: &str) -> PathBuf {
     std::env::temp_dir().join(format!("md2print_{}_{}_{}.{}", std::process::id(), n, safe, ext))
 }
 
-fn html_to_pdf(browser: &Path, html_file: &Path, pdf: &Path) -> Result<(), String> {
-    let profile = temp_path("profile", "tmp");
+/// Linux : nom du snap quand le navigateur est un paquet snap (Chromium d'Ubuntu), lancé
+/// directement (/snap/bin/…) ou par un script d'emballage (/usr/bin/chromium-browser).
+fn snap_name(browser: &Path) -> Option<String> {
+    if !cfg!(all(unix, not(target_os = "macos"))) {
+        return None;
+    }
+    if let Ok(rest) = browser.strip_prefix("/snap/bin") {
+        return rest.to_str().map(|s| s.split('.').next().unwrap_or(s).to_string());
+    }
+    if fs::metadata(browser).map(|m| m.len() > 64 * 1024).unwrap_or(true) {
+        return None; // un vrai exécutable, pas un script
+    }
+    let text = String::from_utf8_lossy(&fs::read(browser).ok()?).into_owned();
+    let start = text.find("/snap/bin/")? + "/snap/bin/".len();
+    let name: String = text[start..].chars().take_while(|c| c.is_alphanumeric() || *c == '-').collect();
+    (!name.is_empty()).then_some(name)
+}
+
+/// Dossier de travail lisible par le navigateur : un snap a son propre /tmp et ne voit pas
+/// celui du système, on passe donc par ~/snap/<nom>/common.
+fn browser_work_dir(browser: &Path) -> PathBuf {
+    if let (Some(name), Some(home)) = (snap_name(browser), std::env::var_os("HOME")) {
+        let dir = PathBuf::from(home).join("snap").join(name).join("common").join("md2print");
+        if fs::create_dir_all(&dir).is_ok() {
+            return dir;
+        }
+    }
+    std::env::temp_dir()
+}
+
+/// Imprime `html` en PDF dans `pdf` avec le navigateur sans fenêtre.
+fn html_to_pdf(browser: &Path, html: &str, stem: &str, pdf: &Path) -> Result<(), String> {
+    let work = browser_work_dir(browser);
+    let in_work = |p: PathBuf| work.join(p.file_name().unwrap_or_default());
+    let html_file = in_work(temp_path(stem, "html"));
+    let tmp_pdf = in_work(temp_path(stem, "pdf"));
+    fs::write(&html_file, html).map_err(|e| format!("fichier temporaire : {e}"))?;
+    let res = print_with_browser(browser, &work, &html_file, &tmp_pdf).and_then(|()| {
+        // rename échoue d'un disque à l'autre : copie en secours.
+        fs::rename(&tmp_pdf, pdf)
+            .or_else(|_| fs::copy(&tmp_pdf, pdf).map(|_| ()))
+            .map_err(|e| format!("écriture de {} : {e}", pdf.display()))
+    });
+    let _ = fs::remove_file(&html_file);
+    let _ = fs::remove_file(&tmp_pdf);
+    res
+}
+
+fn print_with_browser(browser: &Path, work: &Path, html_file: &Path, pdf: &Path) -> Result<(), String> {
+    let profile = work.join(temp_path("profile", "tmp").file_name().unwrap_or_default());
     let mut res = run_browser(browser, &profile, html_file, pdf, false);
     // Linux : Chromium refuse de démarrer sans bac à sable utilisable (compte root, conteneur,
     // noyau sans espaces de noms utilisateur). La page est produite localement et sans script
@@ -693,12 +758,8 @@ pub fn convert_file(md: &Path, o: &ConvertOptions, browser: Option<&Path>) -> Re
         })?;
         let html = build_html(&md, o, Some(&src_dir), false, true)?;
         let stem = md.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        let tmp = temp_path(&stem, "html");
-        fs::write(&tmp, html).map_err(|e| format!("fichier temporaire : {e}"))?;
         let out = output_path(&md, o, "pdf");
-        let res = html_to_pdf(browser, &tmp, &out);
-        let _ = fs::remove_file(&tmp);
-        res?;
+        html_to_pdf(browser, &html, &stem, &out)?;
         if o.page_numbers {
             crate::pagenum::stamp(&out, o.margin_v_mm).map_err(|e| format!("numéros de page : {e}"))?;
         }
@@ -815,6 +876,22 @@ mod tests {
         assert!(!r.body.to_ascii_lowercase().contains("javascript:"), "{}", r.body);
         assert!(r.body.contains("href=\"https://ok.fr\""));
         assert!(!r.body.contains("data:text"));
+    }
+
+    #[test]
+    fn fonts_embedded_when_asked() {
+        let dir = std::env::temp_dir().join(format!("md2print_test_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let md = dir.join("t.md");
+        fs::write(&md, "# T
+").unwrap();
+        let mut o = ConvertOptions::default();
+        assert!(build_html(&md, &o, None, false, false).unwrap().contains("md2print Sans"));
+        o.embed_fonts = false;
+        let light = build_html(&md, &o, None, false, false).unwrap();
+        assert!(!light.contains("@font-face") && light.contains("\"DejaVu Sans\""));
+        assert!(build_html(&md, &o, None, false, true).unwrap().contains("@font-face"), "toujours pour le PDF");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -3,3 +3,5 @@
 *.desktop text eol=lf
 *.png binary
 *.ico binary
+*.ttf binary
+*.woff2 binary

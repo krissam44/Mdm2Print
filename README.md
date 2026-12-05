@@ -10,6 +10,9 @@ pour choisir les fichiers et le type de sortie, ou la ligne de commande pour les
 - **Sorties** : HTML, PDF, ou les deux à la fois ; impression directe.
 - **Mise en forme** façon GitHub : thèmes *Clair*, *Sombre*, *Auto* (suit le système) et *Clair justifié* ;
   police Verdana, code en Consolas ; feuille CSS personnelle en option.
+- **Même rendu partout** : si Verdana ou Consolas manquent (Linux), les polices DejaVu Sans et
+  DejaVu Sans Mono, intégrées au programme et de dessin proche, prennent le relais, dans les
+  documents comme dans la fenêtre.
 - **Markdown** CommonMark + tableaux + texte barré ; ancres sur les titres ; table des matières optionnelle.
 - **Coloration syntaxique** des blocs de code (Rust, C#, Python, JS/TS, SQL, YAML, shell…).
 - **PDF** : formats A4, A3, A5, Letter, Legal, portrait ou paysage, marges réglables,
@@ -60,6 +63,20 @@ variable d'environnement `MD2PDF_BROWSER=/chemin/vers/le/navigateur`.
 
 La sortie HTML ne demande rien de plus.
 
+### Polices
+
+md2print utilise **Verdana** (texte) et **Consolas** (code) quand elles sont installées, sinon
+**DejaVu Sans** et **DejaVu Sans Mono**, intégrées au programme : le rendu ne dépend donc ni de la
+distribution ni du navigateur utilisé pour le PDF. Pour avoir la vraie Verdana sous Linux :
+
+```bash
+sudo apt install ttf-mscorefonts-installer     # Debian / Ubuntu (dépôt contrib / multiverse)
+```
+
+Les polices intégrées ajoutent environ 120 Ko à chaque fichier HTML (elles ne sont chargées par le
+navigateur que si Verdana manque) ; `--no-embed-fonts` produit un HTML léger qui s'en remet aux
+polices du système.
+
 ## Utilisation
 
 ### Fenêtre
@@ -84,6 +101,7 @@ md2print [options] <fichiers.md | dossiers>...
       --page <A4|A3|A5|Letter|Legal>       (aussi --format)
       --landscape              orientation paysage
       --no-numbers             PDF sans numéros de page
+      --no-embed-fonts         HTML sans les polices de repli intégrées
       --title <texte>          titre du document (défaut : premier titre « # »)
       --margin-v <mm>          marges haut et bas (défaut : 12)
       --margin-h <mm>          marges gauche et droite (défaut : 16)
@@ -155,9 +173,13 @@ l'installateur Windows, le `.deb` et le `.tar.gz` et les attache à une release 
 | `src/highlight.rs` | coloration syntaxique (syntect) |
 | `src/pagenum.rs` | numéros de page ajoutés au PDF (lopdf) |
 | `src/config.rs` | réglages mémorisés (`%APPDATA%\md2print` ou `~/.config/md2print`) |
+| `src/fonts.rs` | recherche de Verdana/Consolas, polices DejaVu intégrées |
+| `assets/fonts/` | DejaVu Sans / Sans Mono réduites (`packaging/subset_fonts.sh`) |
 | `packaging/` | icône, installateur Inno Setup, fichiers Linux |
 | `MECHANICS.md` | règles reprises des scripts Python d'origine (`md2html.py`, `md2pdf.py`) |
 
 ## Licence
 
 [MIT](LICENSE) — Copyright Via-Software.
+Polices DejaVu : licence Bitstream Vera / domaine public, voir
+[assets/fonts/LICENSE-DejaVu.txt](assets/fonts/LICENSE-DejaVu.txt).

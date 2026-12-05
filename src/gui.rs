@@ -207,7 +207,7 @@ impl App {
         if crate::fonts::verdana().found() {
             log.push((LogLevel::Info, "Police : Verdana".to_string()));
         } else {
-            log.push((LogLevel::Error, "Police Verdana introuvable sur ce PC : la police par défaut sera utilisée.".to_string()));
+            log.push((LogLevel::Info, "Police : DejaVu Sans (intégrée, Verdana n'est pas installée)".to_string()));
         }
         let mut app = Self {
             cfg,
@@ -852,7 +852,7 @@ impl App {
                     self.refresh();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("➕ Ajouter des fichiers…").clicked() {
+                    if ui.small_button("➕ Ajouter…").on_hover_text("Ajouter des fichiers Markdown à la sélection").clicked() {
                         self.add_files_dialog();
                     }
                 });
@@ -1134,29 +1134,32 @@ fn inline_job(ui: &egui::Ui, text: &str) -> egui::text::LayoutJob {
 
 const BOLD: &str = "verdana-bold";
 
-/// Utilise Verdana dans la fenêtre quand elle est disponible (sinon la police par défaut).
+/// Verdana et Consolas dans la fenêtre quand elles sont installées, sinon DejaVu Sans et
+/// DejaVu Sans Mono intégrées au programme (même dessin que dans les PDF produits).
 fn install_fonts(ctx: &egui::Context) {
+    use crate::fonts::embedded;
     use egui::{FontData, FontDefinitions, FontFamily};
     use std::sync::Arc;
     let a = crate::fonts::verdana();
-    let mut defs = FontDefinitions::default();
-    let mut add = |key: &str, path: &Option<PathBuf>, family: FontFamily| -> bool {
-        let Some(data) = path.as_deref().and_then(crate::fonts::read) else { return false };
-        defs.font_data.insert(key.to_owned(), Arc::new(FontData::from_owned(data)));
-        defs.families.entry(family).or_default().insert(0, key.to_owned());
-        true
+    let load = |p: &Option<PathBuf>, fallback: &'static [u8]| -> FontData {
+        match p.as_deref().and_then(crate::fonts::read) {
+            Some(data) => FontData::from_owned(data),
+            None => FontData::from_static(fallback),
+        }
     };
-    add("verdana", &a.regular, FontFamily::Proportional);
-    add("consolas", &a.mono, FontFamily::Monospace);
     let bold_path = a.bold.clone().or_else(|| a.regular.clone());
-    if !add(BOLD, &bold_path, FontFamily::Name(BOLD.into())) {
-        // Pas de Verdana : la famille « gras » reprend la police normale.
-        let fallback = defs.families[&FontFamily::Proportional].clone();
-        defs.families.insert(FontFamily::Name(BOLD.into()), fallback);
-    } else {
-        let rest = defs.families[&FontFamily::Proportional].clone();
-        defs.families.get_mut(&FontFamily::Name(BOLD.into())).unwrap().extend(rest);
+    let mut defs = FontDefinitions::default();
+    for (key, data, family) in [
+        ("texte", load(&a.regular, embedded::SANS_TTF), FontFamily::Proportional),
+        ("code", load(&a.mono, embedded::MONO_TTF), FontFamily::Monospace),
+        (BOLD, load(&bold_path, embedded::SANS_BOLD_TTF), FontFamily::Name(BOLD.into())),
+    ] {
+        defs.font_data.insert(key.to_owned(), Arc::new(data));
+        defs.families.entry(family).or_default().insert(0, key.to_owned());
     }
+    // Caractères absents (emoji, symboles rares) : polices d'origine d'egui.
+    let rest = defs.families[&FontFamily::Proportional][1..].to_vec();
+    defs.families.get_mut(&FontFamily::Name(BOLD.into())).unwrap().extend(rest);
     ctx.set_fonts(defs);
 }
 
