@@ -1,0 +1,8 @@
+/target
+/dist
+*.pdf
+!docs/*.pdf
+
+# Fichiers de travail du générateur
+/shots
+mechanics.json

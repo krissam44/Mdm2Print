@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=md2print
+GenericName=Markdown to HTML/PDF
+GenericName[fr]=Markdown vers HTML/PDF
+Comment=Convert Markdown files to HTML and PDF
+Comment[fr]=Convertit des fichiers Markdown en HTML et PDF
+Exec=md2print --gui %F
+Icon=md2print
+Terminal=false
+Categories=Office;Utility;TextTools;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;pdf;html;print;
