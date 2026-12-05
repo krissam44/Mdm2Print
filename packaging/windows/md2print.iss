@@ -3,7 +3,7 @@
 ; Le binaire doit avoir été compilé avant : cargo build --release
 
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.2"
 #endif
 #define AppName "md2print"
 #define AppExe "md2print.exe"
