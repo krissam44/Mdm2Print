@@ -74,8 +74,8 @@ sudo apt install ttf-mscorefonts-installer     # Debian / Ubuntu (dépôt contri
 ```
 
 Les polices intégrées ajoutent environ 120 Ko à chaque fichier HTML (elles ne sont chargées par le
-navigateur que si Verdana manque) ; `--no-embed-fonts` produit un HTML léger qui s'en remet aux
-polices du système.
+navigateur que si Verdana manque). Pour un HTML léger qui s'en remet aux polices du système :
+décochez **« Intégrer les polices (HTML) »** dans la fenêtre, ou utilisez `--no-embed-fonts`.
 
 ## Utilisation
 

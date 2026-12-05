@@ -686,6 +686,11 @@ impl App {
                     ui.end_row();
                 });
                 ui.checkbox(&mut o.toc, "Table des matières");
+                ui.add_enabled_ui(o.output.wants_html(), |ui| {
+                    ui.checkbox(&mut o.embed_fonts, "Intégrer les polices (HTML)").on_hover_text(
+                        "Ajoute au fichier HTML les polices de repli DejaVu (~120 Ko), utilisées quand                          Verdana manque (Linux, Mac, téléphone). Décochée : HTML léger, polices du système.                          Le PDF n'est pas concerné.",
+                    );
+                });
                 ui.add_space(4.0);
                 ui.separator();
 

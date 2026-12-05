@@ -70,6 +70,7 @@ impl Config {
                 "left_width" => c.left_width = v.parse().unwrap_or(c.left_width),
                 "list_frac" => c.list_frac = v.parse().unwrap_or(c.list_frac),
                 "page_numbers" => c.options.page_numbers = b,
+                "embed_fonts" => c.options.embed_fonts = b,
                 "css" if !v.is_empty() => c.options.custom_css = Some(PathBuf::from(v)),
                 "out_dir" if !v.is_empty() => c.out_dir_custom = Some(PathBuf::from(v)),
                 "use_out_dir" => c.use_out_dir = b,
@@ -89,7 +90,7 @@ impl Config {
         let p = |o: &Option<PathBuf>| o.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
         let o = &self.options;
         let text = format!(
-            "last_dir={}\noutput={}\ntheme={}\ntoc={}\npage={}\nlandscape={}\nmargin_v={}\nmargin_h={}\npage_numbers={}\nleft_width={}\nlist_frac={}\ncss={}\nout_dir={}\nuse_out_dir={}\nopen_after={}\nonly_markdown={}\n",
+            "last_dir={}\noutput={}\ntheme={}\ntoc={}\npage={}\nlandscape={}\nmargin_v={}\nmargin_h={}\npage_numbers={}\nembed_fonts={}\nleft_width={}\nlist_frac={}\ncss={}\nout_dir={}\nuse_out_dir={}\nopen_after={}\nonly_markdown={}\n",
             p(&self.last_dir),
             o.output.key(),
             o.theme.key(),
@@ -99,6 +100,7 @@ impl Config {
             o.margin_v_mm,
             o.margin_h_mm,
             o.page_numbers as u8,
+            o.embed_fonts as u8,
             self.left_width.round(),
             (self.list_frac * 100.0).round() / 100.0,
             p(&o.custom_css),
